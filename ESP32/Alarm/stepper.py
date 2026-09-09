@@ -56,6 +56,9 @@ class Stepper:
         print(f"Dosing complete. Took {duration_sec:.2f} seconds.")
 
     async def pump_volume_async(self, pump={"ml": 5.5, "flow_rate_ml_min": 400.0, "clockwise": False}):
+        # 1. Capture the start time
+        start_time = time.ticks_ms()
+        
         self.enable.value(0)
         await asyncio.sleep_ms(200)
         total_steps = int(pump["ml"] * self.STEPS_PER_ML)
@@ -80,7 +83,11 @@ class Stepper:
             time.sleep_us(delay_us)
 
         self.enable.value(1) 
-        print("Dosing complete.")
+        # 2. Calculate the difference and convert milliseconds to seconds
+        duration_ms = time.ticks_diff(time.ticks_ms(), start_time)
+        duration_sec = duration_ms / 1000.0
+        
+        print(f"Dosing complete. Took {duration_sec:.2f} seconds.")
 
 
 if __name__ == "__main__":

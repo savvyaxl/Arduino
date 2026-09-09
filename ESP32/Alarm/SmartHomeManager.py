@@ -807,7 +807,7 @@ class SmartHomeManager:
             except Exception as e:
                 print(f"Error occurred while publishing MQTT config for {name}: {e}")
 
-    async def run(self):
+    async def run(self,pump={"ml": 5.5, "flow_rate_ml_min": 400.0, "clockwise": False}):
         if self.RTC_enabled:
             import ds1302
             count = 0
@@ -838,7 +838,7 @@ class SmartHomeManager:
 
         if self.stepper is not None:
             try:
-                asyncio.create_task(self.stepper.pump_volume_async(pump={"ml": 5.5, "flow_rate_ml_min": 400.0, "clockwise": False}))
+                asyncio.create_task(self.stepper.pump_volume_async(pump=pump))
             except Exception as e:
                 print(f"Error in run occurred while starting stepper loop: {e}")
 
