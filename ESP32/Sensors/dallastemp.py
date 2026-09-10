@@ -22,8 +22,8 @@ class DallasTemp:
 
         # Updated database mapping your sensor ROM to the corrected slope and intercept
         self.CALIBRATION_MAP = {
-            "2894816b00000071": ( 1.0, 0.0),
-            "2844bac9000000ef": ( 1.0, -0.2),
+            "2894816b00000071": ( 1.0, -0.125),
+            "2844bac9000000ef": ( 1.0, -0.0625),
         }
 
     def return_temp(self):
@@ -33,12 +33,12 @@ class DallasTemp:
 
             # Yield control to the event loop during the 750ms conversion time
             sleep(0.75)
-
+            temp_dict = {}
             # Read data from each discovered sensor
             for rom in self.roms:
                 rom_address = ''.join(['{:02x}'.format(b) for b in rom])
                 temp_c = self.ds_sensor.read_temp(rom)
-
+                #print(f"ROM: {rom_address}")
                 # Check if the address doesn't exist in your mapping dictionary
                 if rom_address not in self.CALIBRATION_MAP:
                     print(f"ALERT: Unregistered sensor found! ROM: {rom_address}")
@@ -47,8 +47,11 @@ class DallasTemp:
                 multiplier, offset = self.CALIBRATION_MAP.get(rom_address, (1.0, 0.0))
 
                 # Calculate real temperature: (reading * m) + c
-                return (temp_c * multiplier) + offset
-
+                temp_dict[rom_address] = (temp_c * multiplier) + offset
+            
+            return temp_dict
+    
+    
         except Exception as e:
             print(f"Error occurred while reading DS18X20 sensor: {e}")
 

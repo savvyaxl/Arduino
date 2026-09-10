@@ -12,8 +12,12 @@ class Display:
         self.width = width
         self.height = height
 
-        # Use SoftI2C to avoid peripheral conflicts
-        self.i2c = SoftI2C(scl=Pin(self.scl_pin), sda=Pin(self.sda_pin))
+        # 1. Force internal pull-up resistors and lock speed to 100kHz standard mode
+        self.i2c = SoftI2C(
+            scl=Pin(self.scl_pin, Pin.PULL_UP), 
+            sda=Pin(self.sda_pin, Pin.PULL_UP),
+            freq=100000
+        )
 
         # Test scanning for the display address (should print [60] or [0x3C])
         print("I2C Scan:", self.i2c.scan())
