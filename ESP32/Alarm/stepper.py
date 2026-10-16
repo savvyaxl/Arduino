@@ -7,11 +7,11 @@ import time
 class Stepper:
 
     # stepper={"step_pin": 4, "dir_pin": 2, "enable_pin": 39}
-    def __init__(self, stepper=None):
+    def __init__(self, stepper=None, steps=2):
         self.STEP_PIN = stepper["step_pin"]
         self.DIR_PIN = stepper["dir_pin"]
         self.ENABLE_PIN = stepper["enable_pin"]
-        self.STEPS_PER_REV = 200 * 16
+        self.STEPS_PER_REV = 200 * steps
         self.ML_PER_REV = 1.2  
         self.STEPS_PER_ML = self.STEPS_PER_REV / self.ML_PER_REV
         self.enable = machine.Pin(self.ENABLE_PIN, machine.Pin.OUT)
@@ -22,12 +22,12 @@ class Stepper:
         self.enable.value(1) 
 
 
-    async def pump_volume(self, pump={"ml": 5.5, "flow_rate_ml_min": 400.0, "clockwise": False}):
+    def pump_volume(self, pump={"ml": 5.5, "flow_rate_ml_min": 400.0, "clockwise": False}):
         # 1. Capture the start time
         start_time = time.ticks_ms()
         
         self.enable.value(0)
-        await asyncio.sleep_ms(200)
+        time.sleep(.2)
         total_steps = int(pump["ml"] * self.STEPS_PER_ML)
         
         # Calculate the step delay required to match the target flow rate
@@ -93,6 +93,7 @@ class Stepper:
 if __name__ == "__main__":
     pump = Stepper(stepper={"step_pin": 4, "dir_pin": 2, "enable_pin": 39})
     try:
-        pump.pump_volume(pump={"ml": 5.5, "flow_rate_ml_min": 400.0, "clockwise": False})
+        print(f"Starting")
+        pump.pump_volume(pump={"ml": 5.5, "flow_rate_ml_min": 25.0, "clockwise": False})
     except KeyboardInterrupt:
         pass
