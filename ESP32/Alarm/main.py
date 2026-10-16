@@ -8,6 +8,6 @@ from SmartHomeManager import SmartHomeManager
 # stepper_config defines the pins for the stepper motor, stepper_config={"step_pin": 4, "dir_pin": 2, "enable_pin": 39}
 manager = SmartHomeManager(stepper_config={"step_pin": 4, "dir_pin": 2, "enable_pin": 39})
 try:
-    asyncio.run(manager.run(pump={"ml": 10.5, "flow_rate_ml_min": 4.0, "clockwise": False}))
+    asyncio.run(manager.run(pump={"ml": 10.5, "flow_rate_ml_min": 40.0, "clockwise": False}))
 except KeyboardInterrupt:
     pass
