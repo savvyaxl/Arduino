@@ -7,3 +7,4 @@ client.key
 client.key.der
 mysecrets.py
 tls.cert
+nodemcu-release*
