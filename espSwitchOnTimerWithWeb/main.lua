@@ -1,25 +1,21 @@
 -- main.lua --
 dofile("functions.lua");
 
-----------------------------------
--- WiFi Connection Verification --
-----------------------------------
+print("Loading switch module...")
+local switch = require("switch")
 
--- create a timer object
+-- 1. Initialize your hardware pins IMMEDIATELY (Works online and offline)
+switch.init_hardware()
+
+-- 2. Boot up the web server on Port 80 immediately
+switch.start_server(80)  
+
+-- 3. Asynchronously check for IP just to print it to the console when ready
 local tObj = tmr.create()
--- register an alarm
 tObj:alarm(2000, tmr.ALARM_AUTO, function ()
-  if wifi.sta.getip() then
+  local ip = wifi.sta.getip()
+  if ip then
     tObj:unregister()
-    print("Config done, IP is " .. wifi.sta.getip())
-    print("Loading switch module...")
-    local switch = require("switch")
-
-    -- Initialize your hardware pins
-    switch.init_hardware()
-
-    -- Boot up the web server on Port 80
-    switch.start_server(80)  
+    print("Network ready! IP address is: " .. ip)
   end
 end)
- 

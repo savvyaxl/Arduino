@@ -1,11 +1,27 @@
+-- init.lua
 -- load credentials, 'SSID' and 'PASSWORD' declared and initialize in there
 dofile("credentials.lua")
 
+local startup_called = false -- Flag to prevent duplicate execution
+
+-- Function to completely tear down all WiFi background event systems
+local function stop_wifi_events()
+    print("Silencing and tearing down WiFi event loops...")
+    wifi.eventmon.unregister(wifi.eventmon.STA_CONNECTED)
+    wifi.eventmon.unregister(wifi.eventmon.STA_GOT_IP)
+    wifi.eventmon.unregister(wifi.eventmon.STA_DISCONNECTED)
+    wifi.sta.disconnect()
+    wifi.sta.config({ssid="", pwd="", save=true}) -- Wipe profile from system flash
+end
+
 function startup()
+    if startup_called then return end -- Avoid double-execution
+    startup_called = true
+
     if file.open("init.lua") == nil then
         print("init.lua deleted or renamed")
     else
-        print("Running")
+        print("Running application...")
         file.close("init.lua")
         -- the actual application is stored in 'main.lua'
         dofile("main.lua")
@@ -20,8 +36,6 @@ wifi_connect_event = function(T)
 end
 
 wifi_got_ip_event = function(T)
-  -- Note: Having an IP address does not mean there is internet access!
-  -- Internet connectivity can be determined with net.dns.resolve().
   print("Wifi connection is ready! IP address is: "..T.IP)
   print("Startup will resume momentarily, you have 3 seconds to abort.")
   print("Waiting...")
@@ -30,15 +44,11 @@ end
 
 wifi_disconnect_event = function(T)
   if T.reason == wifi.eventmon.reason.ASSOC_LEAVE then
-    --the station has disassociated from a previously connected AP
     return
   end
-  -- total_tries: how many times the station will attempt to connect to the AP. Should consider AP reboot duration.
-  local total_tries = 75
+  local total_tries = 5
   print("\nWiFi connection to AP("..T.SSID..") has failed!")
 
-  --There are many possible disconnect reasons, the following iterates through
-  --the list and returns the string corresponding to the disconnect reason.
   for key,val in pairs(wifi.eventmon.reason) do
     if val == T.reason then
       print("Disconnect reason: "..val.."("..key..")")
@@ -51,12 +61,18 @@ wifi_disconnect_event = function(T)
   else
     disconnect_ct = disconnect_ct + 1
   end
+  
   if disconnect_ct < total_tries then
     print("Retrying connection...(attempt "..(disconnect_ct+1).." of "..total_tries..")")
   else
-    wifi.sta.disconnect()
-    print("Aborting connection to AP!")
+    print("Aborting connection to AP! Moving forward offline...")
     disconnect_ct = nil
+    
+    -- --- THE FIX: WIPE EVENTS TO PREVENT SELF-TRIGGERING ---
+    stop_wifi_events()
+    
+    -- Launch application securely offline without terminal pollution
+    startup()
   end
 end
 
@@ -68,23 +84,37 @@ wifi.eventmon.register(wifi.eventmon.STA_DISCONNECTED, wifi_disconnect_event)
 function listap(t) -- (SSID : Authmode, RSSI, BSSID, Channel)
   if type(t) ~= "table" then
     print("Not A Table")
+    startup()
     return
   end
+  
   print("\n\t\t\tSSID\t\t\t\t\tBSSID\t\t\t  RSSI\t\tAUTHMODE\t\tCHANNEL")
+  local found_match = false
+  
   for bssid,v in pairs(t) do
       local ssid, rssi, authmode, channel = string.match(v, "([^,]+),([^,]+),([^,]+),([^,]*)")
       print(string.format("%32s",ssid).."\t"..bssid.."\t  "..rssi.."\t\t"..authmode.."\t\t\t"..channel)
+      
       for mybssid,d in pairs(credentials) do
         if mybssid == bssid then
-          print(mychannel)
+          print("Matching network configuration found!")
           station_cfg={}
           station_cfg.ssid=mybssid
           station_cfg.pwd=credentials[mybssid].PASSWORD
-          station_cfg.save=true
+          station_cfg.save=true  -- Save the working credentials to system memory
+          
           wifi.sta.config(station_cfg)
-          return
+          found_match = true
+          break
         end
       end
+      if found_match then break end
+  end
+  
+  if not found_match then
+     print("No matching WiFi networks found in area. Wiping profile and starting offline.")
+     stop_wifi_events()
+     startup()
   end
 end
 
