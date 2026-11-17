@@ -17,6 +17,8 @@ int advertiseCount = 0;
 int advertiseCountMAX = 3600; //every hour
 float totalPressure = 0.0;
 int pressureCount = 0;
+const float ZERO_OFFSET = 102.3;      // 0.5V on 5V 10-bit ADC (0.5 / 5.0 * 1023)
+const float MCA_PER_COUNT = 0.14663;  // 120 mca / 818.4 counts (4.0V span)
 
 void flow () { // Interrupt function
   interruptCount++;
@@ -38,7 +40,14 @@ float readFlowData() {
 }
 
 float readPressureData() {
-  return (analogRead(A0)-96);
+
+  float pressureMca = (analogRead(A0) - ZERO_OFFSET) * MCA_PER_COUNT;
+
+  if (pressureMca < 0.0) {
+    pressureMca = 0.0;
+  }
+
+  return pressureMca;
 }
 
 int sec_counter = 0;
@@ -54,27 +63,17 @@ void reportTotalFlow() {
 }
 
 void printConfig () {
-  Serial.println("CONFIGdevice_class:water,name:Water_Flow_Main,unit_of_measurement:L,value_template:{{value_json.WaterFlowMain}}");
-    delay(100);
-  Serial.println("CONFIGdevice_class:water,name:Water_Pressure_Main,unit_of_measurement:L,value_template:{{value_json.WaterPressureMain|float*50/1024|int}}");
-
+  Serial.println("CONFIGdevice_class:volume_flow_rate,name:Water_Flow_Main,unit_of_measurement:L/min,value_template:{{value_json.WaterFlowMain}}");
+  delay(100);
+  Serial.println("CONFIGname:Water_Pressure_Main,unit_of_measurement:mca,value_template:{{value_json.WaterPressureMain|float|round(2)}}");
 }
 
-   void setup() {
+void setup() {
   pinMode(flowsensor, INPUT_PULLUP);
   Serial.begin(115200);
   Serial.println("Starting... yf-b5 Flow Meter");
   delay(20000);
   printConfig ();
-
-  // homeassistant/sensor/84f3eb23ea09/Water_Flow_Main/config
-  //  {
-  //  "device_class": "water",
-  //  "name": "Water_Flow_Main",
-  //  "unit_of_measurement": "L",
-  //  "value_template": "{{value_json.WaterFlowMain}}",
-  //  "state_topic": "homeassistant/sensor/84f3eb23ea09/state"
-  //  }
 
   attachInterrupt(digitalPinToInterrupt(flowsensor), flow, RISING); // Setup Interrupt
   sei(); // Enable interrupts
