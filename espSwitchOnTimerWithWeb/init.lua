@@ -46,7 +46,7 @@ wifi_disconnect_event = function(T)
   if T.reason == wifi.eventmon.reason.ASSOC_LEAVE then
     return
   end
-  local total_tries = 5
+  local total_tries = 10
   print("\nWiFi connection to AP("..T.SSID..") has failed!")
 
   for key,val in pairs(wifi.eventmon.reason) do

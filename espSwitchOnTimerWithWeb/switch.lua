@@ -155,34 +155,44 @@ function M.start_server(port)
                 return
             end
             
-            -- 3. Standard Home Page UI Render Routine
+            -- 3. Standard Home Page UI Render Routine (Optimized Streaming)
             local status_text = timer_active and ("ENABLED (" .. on_seconds .. "s ON / " .. off_seconds .. "s OFF at " .. duty_percent .. "% Speed)") or "DISABLED"
             local button_action = timer_active and "disable" or "enable"
             local button_label = timer_active and "Turn OFF Interval" or "Turn ON Interval"
             local button_color = timer_active and "#dc3545" or "#28a745"
-            
-            local html = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\n\r\n" ..
-                "<!DOCTYPE html><html><head><title>MOSFET Switch</title>" ..
-                "<meta name='viewport' content='width=device-width,initial-scale=1'>" ..
-                "<style>body{font-family:sans-serif;text-align:center;margin-top:40px;background:#f4f4f9;color:#333}" ..
-                ".box{max-width:360px;margin:auto;padding:20px;background:#fff;border-radius:10px;box-shadow:0 4px 8px rgba(0,0,0,0.1)}" ..
-                ".status{font-size:1.1em;font-weight:bold;margin:15px 0;color:" .. button_color .. "}" ..
-                ".btn{display:block;width:100%;box-sizing:border-box;padding:12px;font-size:1.1em;color:#fff;background:" .. button_color .. ";border:none;border-radius:5px;text-decoration:none;cursor:pointer;text-align:center}" ..
-                ".form-group{text-align:left;margin-bottom:15px}label{font-size:0.9em;font-weight:bold;display:block;margin-bottom:5px}" ..
-                "input[type='number']{width:100%;box-sizing:border-box;padding:10px;font-size:1em;border:1px solid #ccc;border-radius:5px}hr{border:0;height:1px;background:#eee;margin:20px 0}</style></head>" ..
-                "<body><div class='box'><h2>MOSFET Controller</h2>" ..
-                "<div class='status'>" .. status_text .. "</div>" ..
-                "<a href='/?action=" .. button_action .. "' class='btn'>" .. button_label .. "</a><hr>" ..
-                "<form method='GET' action='/'><div class='form-group'><label>Motor Speed (0-100%):</label>" ..
-                "<input type='number' name='speed' min='0' max='100' value='" .. duty_percent .. "' required></div>" ..
-                "<div class='form-group'><label>ON Duration (secs):</label>" ..
-                "<input type='number' name='on_t' min='1' value='" .. on_seconds .. "' required></div>" ..
-                "<div class='form-group'><label>OFF Duration (secs):</label>" ..
-                "<input type='number' name='off_t' min='1' value='" .. off_seconds .. "' required></div>" ..
-                "<input type='submit' value='Update & Save Settings' class='btn' style='background:#007bff'></form></div></body></html>"
 
-            sck:on("sent", function(c) c:close() end)
-            sck:send(html)
+            -- Define chunks to keep individual string allocations small
+            local chunks = {
+                "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\n\r\n<!DOCTYPE html><html><head><title>MOSFET Switch</title><meta name='viewport' content='width=device-width,initial-scale=1'>",
+                "<style>body{font-family:sans-serif;text-align:center;margin-top:40px;background:#f4f4f9;color:#333}.box{max-width:360px;margin:auto;padding:20px;background:#fff;border-radius:10px;box-shadow:0 4px 8px rgba(0,0,0,0.1)}",
+                ".status{font-size:1.1em;font-weight:bold;margin:15px 0;color:" .. button_color .. "}.btn{display:block;width:100%;box-sizing:border-box;padding:12px;font-size:1.1em;color:#fff;background:" .. button_color .. ";border:none;border-radius:5px;text-decoration:none;cursor:pointer;text-align:center}",
+                ".form-group{text-align:left;margin-bottom:15px}label{font-size:0.9em;font-weight:bold;display:block;margin-bottom:5px}input[type='number']{width:100%;box-sizing:border-box;padding:10px;font-size:1em;border:1px solid #ccc;border-radius:5px}hr{border:0;height:1px;background:#eee;margin:20px 0}</style></head>",
+                "<body><div class='box'><h2>MOSFET Controller</h2><div class='status'>" .. status_text .. "</div><a href='/?action=" .. button_action .. "' class='btn'>" .. button_label .. "</a><hr>",
+                "<form method='GET' action='/'><div class='form-group'><label>Motor Speed (0-100%):</label><input type='number' name='speed' min='0' max='100' value='" .. duty_percent .. "' required></div>",
+                "<div class='form-group'><label>ON Duration (secs):</label><input type='number' name='on_t' min='1' value='" .. on_seconds .. "' required></div>",
+                "<div class='form-group'><label>OFF Duration (secs):</label><input type='number' name='off_t' min='1' value='" .. off_seconds .. "' required></div>",
+                "<input type='submit' value='Update & Save Settings' class='btn' style='background:#007bff'></form></div></body></html>"
+            }
+
+            local chunk_index = 1
+
+            -- Recursive sender function triggered sequentially on "sent"
+            local function send_next_chunk(c)
+                if chunk_index <= #chunks then
+                    c:send(chunks[chunk_index])
+                    chunks[chunk_index] = nil -- Free memory immediately after sending
+                    chunk_index = chunk_index + 1
+                else
+                    c:close()
+                    chunks = nil
+                    collectgarbage()
+                end
+            end
+
+            sck:on("sent", send_next_chunk)
+            send_next_chunk(sck) -- Start the loop
+
+
             
             html = nil
             collectgarbage()
