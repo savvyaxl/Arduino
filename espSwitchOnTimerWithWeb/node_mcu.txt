@@ -1,0 +1,1 @@
+You successfully commissioned a NodeMCU custom build from the release branch. You selected the following 14 modules: adc dht file gpio i2c mqtt net node ow pwm tmr u8g2 uart wifi.
