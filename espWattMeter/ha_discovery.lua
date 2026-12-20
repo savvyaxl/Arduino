@@ -15,26 +15,50 @@ local CONFIG = {
 local DISCOVERY_PREFIX = "homeassistant"
 -- ==========================================
 
+-- local function build_payload(sensor_key, friendly_name, unit, device_class, topic_state)
+--     local optional_fields = ""
+--     if unit then
+--         optional_fields = optional_fields .. string.format('"unit_of_measurement":"%s",', unit)
+--     end
+--     if device_class then
+--         optional_fields = optional_fields .. string.format('"device_class":"%s",', device_class)
+--     end
+
+--     return string.format(
+--         '{"name":"%s","unique_id":"%s_%s","state_topic":"%s","value_template":"{{ value_json.%s }}",%s"state_class":"measurement","device":{"identifiers":["%s"],"name":"%s"}}',
+--         friendly_name,
+--         CONFIG.device_id, sensor_key,
+--         topic_state,
+--         sensor_key,
+--         optional_fields,
+--         CONFIG.device_id,
+--         CONFIG.device_name
+--     )
+-- end
+
 local function build_payload(sensor_key, friendly_name, unit, device_class, topic_state)
-    local optional_fields = ""
+    local payload = {
+        name = friendly_name,
+        unique_id = CONFIG.device_id .. "_" .. sensor_key,
+        state_topic = topic_state,
+        value_template = "{{ value_json." .. sensor_key .. " }}",
+        state_class = "measurement",
+        device = {
+            identifiers = { CONFIG.device_id },
+            name = CONFIG.device_name
+        }
+    }
+
     if unit then
-        optional_fields = optional_fields .. string.format('"unit_of_measurement":"%s",', unit)
+        payload.unit_of_measurement = unit
     end
     if device_class then
-        optional_fields = optional_fields .. string.format('"device_class":"%s",', device_class)
+        payload.device_class = device_class
     end
 
-    return string.format(
-        '{"name":"%s","unique_id":"%s_%s","state_topic":"%s","value_template":"{{ value_json.%s }}",%s"state_class":"measurement","device":{"identifiers":["%s"],"name":"%s"}}',
-        friendly_name,
-        CONFIG.device_id, sensor_key,
-        topic_state,
-        sensor_key,
-        optional_fields,
-        CONFIG.device_id,
-        CONFIG.device_name
-    )
+    return sjson.encode(payload)
 end
+
 
 -- Call this inside your mqtt:connect() success callback
 function M.publish_all(mqtt_client, topic_state, callback)

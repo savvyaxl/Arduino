@@ -27,7 +27,7 @@ local function median5(a, b, c, d, e)
 end
 
 
-RAW_MIN = 8
+RAW_MIN = 18
 -- local function raw_to_watts_x10(raw_val)
 --     if raw_val <= 182 then return 0 end
 --     local watts_x10 = ((raw_val * 1515) - 276900) / 100
@@ -44,7 +44,6 @@ RAW_MIN = 8
 
 local function raw_to_watts_x10(raw_val)
     if raw_val <= RAW_MIN then return 0 end
-    -- Two-point fit: raw 31 -> 200 (20.0W), raw 46 -> 400 (40.0W)
     local watts_x10 = ((raw_val * 1333) - 21333) / 100
     if watts_x10 < 0 then return 0 end
     return watts_x10

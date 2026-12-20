@@ -8,7 +8,13 @@ DEBUG = 1
 local WattMeter = require("wattmeter")
 local meter = WattMeter.new(220, 600)
 local ha = require("ha_discovery")
+local pub_timer = tmr.create()
 
+local HAS_OLED = true -- Set to true when you wire up the SSD1306
+local disp = nil
+local pub_counter = 0
+local pub_counter_max = 30
+local updateDisplay = 2000 -- 2 seconds
 
 -- MQTTPASS
 local myID = wifi.sta.getmac()
@@ -26,9 +32,8 @@ mqtt_client_cfg.host                = credentials[def_sta_config.ssid].MQTTHOST
 mqtt_client_cfg.port                = credentials[def_sta_config.ssid].MQTTPORT
 mqtt_client_cfg.user                = credentials[def_sta_config.ssid].MQTTUSER
 mqtt_client_cfg.pass                = credentials[def_sta_config.ssid].MQTTPASS
-mqtt_client_cfg.topic_subscribe     = 'homeassistant/sensor/'..mqtt_client_cfg.clientid..'/do'
+mqtt_client_cfg.topic_subscribe     = 'homeassistant/sensor/'..mqtt_client_cfg.clientid..'/subscribe'
 mqtt_client_cfg.topic_state         = 'homeassistant/sensor/'..mqtt_client_cfg.clientid..'/state'
-mqtt_client_cfg.topic_test          = 'homeassistant/sensor/'..mqtt_client_cfg.clientid..'/test'
 
 print(mqtt_client_cfg.topic_subscribe)
 print(mqtt_client_cfg.topic_state)
@@ -46,8 +51,6 @@ is_connected = false
 -- u8g2.font_fur20_tf
 
 -- Publish WattMeter readings every 2 seconds (2000 ms)
-local HAS_OLED = true -- Set to true when you wire up the SSD1306
-local disp = nil
 
 if HAS_OLED then
     local sda, scl = 2, 1 -- D2 (GPIO4), D1 (GPIO5)
@@ -61,10 +64,8 @@ if HAS_OLED then
     end
 end
 
-local pub_timer = tmr.create()
-local pub_counter = 0
 
-pub_timer:register(2000, tmr.ALARM_AUTO, function()
+pub_timer:register(updateDisplay, tmr.ALARM_AUTO, function()
     local ma, watts_x10, raw_val = meter:read_watts()
 
     -- Runs every 2 seconds if HAS_OLED = true and display initialized
@@ -79,7 +80,7 @@ pub_timer:register(2000, tmr.ALARM_AUTO, function()
 
     -- Increment counter (30 ticks * 2 seconds = 60 seconds)
     pub_counter = pub_counter + 1
-    if pub_counter >= 30 then
+    if pub_counter >= pub_counter_max then
         pub_counter = 0
 
         -- Updates Home Assistant once every minute when connected
