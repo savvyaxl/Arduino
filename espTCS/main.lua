@@ -1,6 +1,4 @@
 -- main.lua --
-dofile("functions.lua");
-
 ----------------------------------
 -- WiFi Connection Verification --
 ----------------------------------
