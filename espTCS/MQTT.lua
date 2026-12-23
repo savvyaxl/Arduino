@@ -1,4 +1,6 @@
 --MQTT
+DEBUG = true
+
 local myID = wifi.sta.getmac()
 myID = myID:gsub(":", "")
 local def_sta_config=wifi.sta.getconfig(true)
@@ -45,7 +47,7 @@ end)
 local publish_state = function (data)
     local p = "CONFIG"
     data = trim2(data)
-    print(data) 
+    if DEBUG then print(data) end
     if data:sub(0, #p) == p then
         local name = ''
         local value_template = ''
@@ -97,10 +99,10 @@ c:connect(mqtt_client_cfg.host,mqtt_client_cfg.port,false,
 end)
 
 function configure()
-    publish ("CONFIGdevice_class:illuminance,name:Red,unit_of_measurement:lx,value_template:{{value_json.red1 | int }}")
-    publish ("CONFIGdevice_class:illuminance,name:Green,unit_of_measurement:lx,value_template:{{ value_json.green1 | int }}")
-    publish ("CONFIGdevice_class:illuminance,name:Blue,unit_of_measurement:lx,value_template:{{ value_json.blue1 | int }}")
-    publish ("CONFIGdevice_class:illuminance,name:Clear,unit_of_measurement:lx,value_template:{{ value_json.clear1 | float*1/3 | int }}")
+    publish ("CONFIGdevice_class:illuminance,name:Red,unit_of_measurement:lx,value_template:{{value_json.red1 | round(0) }}")
+    publish ("CONFIGdevice_class:illuminance,name:Green,unit_of_measurement:lx,value_template:{{ value_json.green1 | round(0) }}")
+    publish ("CONFIGdevice_class:illuminance,name:Blue,unit_of_measurement:lx,value_template:{{ value_json.blue1 | round(0) }}")
+    publish("CONFIGdevice_class:illuminance,name:Clear,unit_of_measurement:lx,value_template:{{ ((value_json.clear1 | float) / 3) | round(0) }}")
 end
 
 function read_tcs()
@@ -113,11 +115,11 @@ tObj1:alarm(2000, tmr.ALARM_AUTO,function()
     if is_connected then
         tObj1:unregister()
         configure()
-        print("TCS34275 Initialising")
+        if DEBUG then print("TCS34275 Initialising") end
         i2c.setup(0, 2, 1, i2c.SLOW) -- id=0, sda=D2 (2), scl=D1 (1)
         if tcs34725.setup() == 1 then
             tcs34725.enable(function()
-                print("TCS34275 Enabled")
+                if DEBUG then print("TCS34275 Enabled") end
                 tcs34725.setGain(0x00)
                 tcs34725.setIntegrationTime(0xEB)
                 clear,red,green,blue=tcs34725.raw() -- read once to clear the first reading
