@@ -15,4 +15,3 @@ tObj:alarm(2000, tmr.ALARM_AUTO, function ()
     require("MQTTPASS")
   end
 end)
- 
